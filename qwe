@@ -1,0 +1,75 @@
+local Workspace = game:GetService("Workspace")
+
+-- Configuration
+local TARGET_PATH = {"Map", "Content", "Models", "Vendors", "Cosmetics Vendor"}
+local HIGHLIGHT_COLOR = Color3.fromRGB(173, 216, 230) -- Light Blue
+local OUTLINE_TRANSPARENCY = 0.2
+
+-- Function to safely navigate the path and find the Cosmetics Vendor
+local function getCosmeticsVendor()
+	local current = Workspace
+	for _, name in ipairs(TARGET_PATH) do
+		current = current:FindFirstChild(name)
+		if not current then
+			return nil
+		end
+	end
+	return current
+end
+
+-- Function to apply the highlight setup to a target model
+local function applyHighlight(vendor)
+	-- Check if a highlight already exists so we don't duplicate it
+	local highlight = vendor:FindFirstChildOfClass("Highlight")
+	
+	if not highlight then
+		highlight = Instance.new("Highlight")
+		highlight.Name = "VendorHighlight"
+		highlight.Parent = vendor
+	end
+	
+	-- Configure the highlight properties
+	highlight.FillColor = HIGHLIGHT_COLOR
+	highlight.FillTransparency = 1 -- Fully transparent fill
+	highlight.OutlineColor = HIGHLIGHT_COLOR
+	highlight.OutlineTransparency = OUTLINE_TRANSPARENCY
+	highlight.Adornee = vendor
+end
+
+-- Main loop to keep scanning for the vendor and updates
+task.spawn(function()
+	local lastVendor = nil
+	local childAddedConnection = nil
+	
+	while true do
+		local vendor = getCosmeticsVendor()
+		
+		if vendor then
+			-- If it's a new instance of the vendor (or found for the first time)
+			if vendor ~= lastVendor then
+				lastVendor = vendor
+				applyHighlight(vendor)
+				
+				-- Clean up old connection if it exists
+				if childAddedConnection then
+					childAddedConnection:Disconnect()
+				end
+				
+				-- Listen for new items/stuff added inside the vendor model
+				childAddedConnection = vendor.ChildAdded:Connect(function(child)
+					-- Re-apply or refresh highlight properties when new contents are added
+					applyHighlight(vendor)
+				end)
+			end
+		else
+			-- If the vendor was destroyed or hasn't loaded yet
+			lastVendor = nil
+			if childAddedConnection then
+				childAddedConnection:Disconnect()
+				childAddedConnection = nil
+			end
+		end
+		
+		task.wait(1) -- Scans every 1 second to keep performance optimized
+	end
+end)
